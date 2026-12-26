@@ -10,6 +10,7 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const pc = (a, b) => Math.min(100, b ? a / b * 100 : 0).toFixed(1);
 const TABS = { jour: 'Jour', calendrier: 'Calendrier', cuisine: 'Cuisine', progres: 'Progrès' };
 const S = { cal: 'seances', scope: 'all', trip: null, tab: 'jour', sel: today(), month: today().slice(0, 7), cook: 'semaine', mon: monday(today()), cd: today(), rec: 'tout', q: '', range: 90, lift: null, ses: null, open: null, draft: null, full: false };
+const AC = Store.account;
 let sheet = null, rest = null, audio = null, lock = null, armed = null;
 
 const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); };
@@ -285,6 +286,10 @@ const A = {
   unextra(d) { const f = clone(food(d.k)); f.extra.splice(+d.i, 1); Store.set('f-' + d.k, f); draw(); },
   regen() { const w = week(S.mon), n = makeWeek(S.mon, (w.seed || 0) + 1); for (let i = 0; i < 7; i++) if (add(S.mon, i) < today() || Object.keys(food(add(S.mon, i)).eaten).length) n.days[i] = clone(w.days[i]); Store.set('mp-' + S.mon, n); draw(); toast('Nouvelle semaine. Les jours déjà mangés n’ont pas bougé.'); },
   mealcfg: () => A.settings(),
+  account() { openSheet(() => ['Compte', `<form id="af"><h2 style="margin-bottom:18px">Synchroniser iPhone et Mac</h2><label class="f">E-mail<input id="a-mail" type="email" name="email" autocomplete="username" autocapitalize="none" value="${esc(AC.last)}"></label><label class="f">Mot de passe<input id="a-pass" type="password" name="password" autocomplete="current-password"></label><p id="aerr" role="alert" style="margin-bottom:12px"></p><div class="stack"><button class="btn full wide">Se connecter</button><button type="button" class="btn wide" data-a="signup">Créer un compte</button><button type="button" class="btn wide" style="border:0" data-a="forgot">Mot de passe oublié</button></div></form>`]); $('#af').noValidate = true; $('#a-mail').focus(); },
+  signup: () => acc('signup'), forgot: () => acc('reset'),
+  async syncnow() { const ok = await AC.sync(); toast(ok ? 'Tout est à jour.' : 'Pas de connexion. Tes données partiront dès que possible.'); if (!sheet) draw(); },
+  async logout() { await AC.logout(); closeSheet(); draw(); toast('Déconnecté. Tes données restent sur cet appareil.'); },
   async copylist(d) { const t = shopping(tripMeals(d.k, S.scope)).map(([r, x]) => [r, x.filter(([i]) => !got(d.k, S.scope, i))]).filter(x => x[1].length).map(([r, x]) => r + '\n' + x.map(([i, g]) => `- ${ING[i][0]} : ${qty(i, g, 1)}`).join('\n')).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Liste copiée. Colle-la dans Notes ou Rappels.'); } catch { toast('La copie a été refusée par le navigateur.'); } },
   calmode(d) { S.cal = d.v; S.scope = 'all'; draw(); },
   scope(d) { S.scope = d.v; draw(); },
@@ -327,11 +332,31 @@ const A = {
   },
   sesmenu: () => openSheet(() => ['Séance', `<div class="lines"><button data-a="delses"><span>Supprimer cette séance</span><span class="mu">charges et reps perdues</span></button></div>`]),
   delses(d, b) { if (armed !== 'ses') { armed = 'ses'; b.innerHTML = '<span>Toucher encore pour supprimer</span>'; setTimeout(() => armed = null, 4000); return; } armed = null; Store.set('s-' + S.ses, null); closeSheet(); A.close(); toast('Séance supprimée.'); },
-  settings() { S.draft = clone({ ...blank(), ...profile() }); openSheet(() => ['Réglages', `${form(false)}<h2 style="margin:36px 0 10px">Mes données</h2><p class="mu" style="margin-bottom:14px">${Store.status === 'sync' ? 'Synchronisées sur ton compte : iPhone et Mac affichent la même chose.' : Store.status === 'attente' ? 'Enregistrées ici, en attente de connexion.' : 'Enregistrées sur cet appareil uniquement. Exporte-les de temps en temps.'}</p><div class="stack"><button class="btn wide" data-a="export">Exporter une sauvegarde</button><label class="btn wide">Importer une sauvegarde<input type="file" id="imp" data-in="imp" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label></div>`]); },
+  settings() { S.draft = clone({ ...blank(), ...profile() }); openSheet(() => ['Réglages', `${form(false)}<h2 style="margin:36px 0 10px">Mes données</h2>${AC.on ? cloudBox() : ''}<p class="mu" style="margin-bottom:14px"${AC.on ? ' hidden' : ''}>${Store.status === 'sync' ? 'Synchronisées sur ton compte : iPhone et Mac affichent la même chose.' : Store.status === 'attente' ? 'Enregistrées ici, en attente de connexion.' : 'Enregistrées sur cet appareil uniquement. Exporte-les de temps en temps.'}</p><div class="stack"><button class="btn wide" data-a="export">Exporter une sauvegarde</button><label class="btn wide">Importer une sauvegarde<input type="file" id="imp" data-in="imp" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label></div>`]); },
   async export() { const n = `fonte-${today()}.json`, t = Store.dump(); try { if (window.claude?.use) { const d = await claude.use('downloads'); if (!d) throw 0; await d.save({ filename: n, data: t }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = n; a.click(); } } catch { try { await navigator.clipboard.writeText(t); toast('Sauvegarde copiée dans le presse-papiers.'); } catch { toast('L’export n’a pas abouti.'); } } },
   pf(d) { S.draft[d.n] = d.v; redraft(); }, pdiet(d) { S.draft.diet[d.i] = !S.draft.diet[d.i]; redraft(); },
   pday(d) { const a = S.draft.days, i = +d.i, n = a.indexOf(i); if (n < 0) { if (a.length > 5) return toast('Garde au moins un jour de repos.'); a.push(i); } else a.splice(n, 1); a.sort(); redraft(); },
 };
+const syncText = () => ({ sync: 'À jour sur tous tes appareils.', attente: `En attente de connexion${AC.pending ? `, ${AC.pending} élément${AC.pending > 1 ? 's' : ''} à envoyer` : ''}.`, local: 'Connexion en cours…' })[Store.status];
+const cloudBox = () => AC.email
+  ? `<p>${esc(AC.email)}</p><p class="mu" id="sy" style="margin-bottom:14px">${syncText()}</p><div class="chips w" style="margin-bottom:12px"><button class="btn" data-a="syncnow">Synchroniser</button><button class="btn" data-a="logout">Se déconnecter</button></div>`
+  : `<p class="mu" style="margin-bottom:14px">Connecte-toi pour retrouver les mêmes données sur iPhone et Mac.</p><button class="btn full wide" style="margin-bottom:12px" data-a="account">Se connecter</button>`;
+const ERR = { offline: 'Pas de connexion au serveur. Réessaie avec du réseau.', full: 'Plus de place sur cet appareil pour changer de compte.', invalid_credentials: 'E-mail ou mot de passe incorrect.', email_not_confirmed: 'Ouvre d’abord le lien reçu par e-mail, puis reconnecte-toi.', user_already_exists: 'Ce compte existe déjà. Connecte-toi.', email_exists: 'Ce compte existe déjà. Connecte-toi.', weak_password: 'Mot de passe trop faible : 8 caractères minimum.', signup_disabled: 'Les inscriptions sont fermées sur ce projet.', over_email_send_rate_limit: 'Trop d’e-mails envoyés. Réessaie dans une heure.', email_address_not_authorized: 'Supabase refuse d’écrire à cette adresse. Utilise celle de ton compte Supabase.', email_address_invalid: 'Vérifie l’adresse e-mail.', validation_failed: 'Vérifie l’adresse e-mail.', same_password: 'Choisis un mot de passe différent de l’ancien.' };
+const errText = e => ERR[e?.code] || (/fetch|network|load failed/i.test(e?.message) ? ERR.offline : 'Le serveur a refusé la demande. Réessaie dans un instant.');
+async function acc(what) {
+  const e = $('#a-mail').value.trim(), p = $('#a-pass').value, m = $('#aerr'), say = t => m.isConnected && (m.textContent = t);
+  if (!/^\S+@\S+\.\S+$/.test(e)) return say('Entre ton adresse e-mail.');
+  if (what !== 'reset' && p.length < 8) return say('Le mot de passe fait au moins 8 caractères.');
+  const B = document.querySelectorAll('#af button'); B.forEach(b => b.disabled = true); say('Un instant…');
+  try {
+    if (what === 'reset') { await AC.reset(e); say('E-mail envoyé. Ouvre le lien pour choisir un nouveau mot de passe.'); }
+    else if (what === 'signup' && !await AC.signup(e, p)) say('Compte créé. Ouvre le lien reçu par e-mail, puis reviens te connecter ici.');
+    else { const ok = what === 'signup' || await AC.login(e, p); closeSheet(); draw(); scrollTo(0, 0); toast(ok ? 'Connecté. Tes données sont synchronisées.' : 'Connecté, mais la synchronisation n’a pas abouti.'); }
+  } catch (x) { say(errText(x)); }
+  B.forEach(b => b.disabled = false);
+}
+document.addEventListener('sync', () => { const e = $('#sy'); if (e) e.textContent = syncText(); });
+document.addEventListener('recovery', () => { openSheet(() => ['Nouveau mot de passe', `<form id="rf" novalidate><label class="f">Nouveau mot de passe<input id="r-pass" type="password" autocomplete="new-password"></label><p id="rerr" role="alert" style="margin-bottom:12px"></p><button class="btn full wide">Enregistrer</button></form>`]); });
 function redraft() { try { if (!profile()) localStorage.setItem('fonte.draft', JSON.stringify(S.draft)); } catch {} const f = document.activeElement?.dataset, id = f && Object.entries(f).map(([a, v]) => `[data-${a}="${v}"]`).join(''); if (sheet) drawSheet(); else draw(); id && $(`#pf ${id}, #df ${id}`)?.focus({ preventScroll: true }); }
 
 document.addEventListener('click', e => {
@@ -361,6 +386,8 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'pf') return saveProfile();
   if (e.target.id === 'df') return saveDuo();
+  if (e.target.id === 'af') return acc('login');
+  if (e.target.id === 'rf') { const p = $('#r-pass').value; if (p.length < 8) { $('#rerr').textContent = ERR.weak_password; return; } AC.password(p).then(() => { closeSheet(); toast('Mot de passe changé.'); }, x => { const m = $('#rerr'); if (m) m.textContent = errText(x); }); return; }
   if (e.target.id === 'nf') { const err = sheet.save(Object.fromEntries(new FormData(e.target))); if (err) $('#nerr').textContent = err; else { closeSheet(); draw(); toast('Enregistré.'); } }
 });
 document.addEventListener('keydown', e => {
@@ -373,7 +400,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 /* ============ Rendu ============ */
 function draw() {
   const p = profile(), v = $('#v'); document.body.classList.toggle('solo', !p || !!S.ses);
-  if (!p) { v.innerHTML = `<div class="onb"><section class="paper hd"><canvas aria-hidden="true"></canvas>${logo}<p style="font-size:21px;line-height:1.25;max-width:26ch;letter-spacing:-.02em">Tes séances, tes repas végétariens, tes progrès. Quelques réglages et la semaine se construit.</p></section><section class="card">${form(true)}</section></div>`; paint(); return; }
+  if (!p) { S.draft ||= blank(); v.innerHTML = `<div class="onb"><section class="paper hd"><canvas aria-hidden="true"></canvas>${logo}<p style="font-size:21px;line-height:1.25;max-width:26ch;letter-spacing:-.02em">Tes séances, tes repas végétariens, tes progrès. Quelques réglages et la semaine se construit.</p></section><section class="card">${AC.on && !AC.email ? '<div class="row wrap" style="margin-bottom:28px"><span class="mu">Déjà un compte Fonte ?</span><button class="btn" data-a="account">Se connecter</button></div>' : ''}${form(true)}</section></div>`; paint(); return; }
   if (S.ses && !session(S.ses)) S.ses = null;
   v.innerHTML = S.ses ? sesView() : `<header class="top">${logo}${ib('gear', 'settings', 'Réglages')}</header>${V[S.tab]()}`;
   $('#tabs').innerHTML = `<div>${Object.entries(TABS).map(([k, n]) => `<a href="#${k}" ${k === S.tab ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</div>`;

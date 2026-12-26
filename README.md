@@ -13,5 +13,17 @@ Entraînements, repas végétariens et progression. Site statique, sans compilat
 2. iPhone : ouvre l'adresse dans Safari, Partager, « Sur l'écran d'accueil ».
 3. Mac : Safari, Fichier, « Ajouter au Dock ». Ou Chrome, icône d'installation.
 
-Hébergée ainsi, l'app garde ses données sur chaque appareil. Pour passer de l'un à l'autre : Réglages, Exporter puis Importer.
+## Synchroniser iPhone et Mac avec Supabase
+
+1. Crée un projet gratuit sur https://supabase.com (région Europe).
+2. SQL Editor : colle `supabase/schema.sql`, puis Run.
+3. Authentication, URL Configuration : mets l'adresse de l'app dans « Site URL » et dans « Redirect URLs ».
+4. Mets l'URL du projet et la clé « publishable » (ou « anon ») dans `js/config.js`. Jamais la clé « secret » ou « service_role ».
+5. Dans `sw.js`, change `V`, puis mets en ligne.
+6. Dans l'app : Réglages, Se connecter, Créer un compte. Même compte sur l'autre appareil.
+7. Une fois ton compte créé, tu peux fermer les inscriptions dans Authentication.
+
+Sans `js/config.js` rempli, chaque appareil garde ses propres données (Réglages, Exporter puis Importer).
+L'app fonctionne hors ligne et envoie les changements au retour du réseau. Si deux appareils modifient le même élément, le plus récent gagne.
+
 À chaque modification mise en ligne, change `V` dans `sw.js`.
