@@ -80,7 +80,7 @@ const CYCLE = [
 ];
 
 /* Ingrédients : [nom, kcal, protéines, glucides, lipides pour 100 g, rayon, options]
-   u: poids d'une unité en g, un: nom de l'unité, a: régime (l lait, o œuf, p poisson, w poudre) */
+   u: poids d'une unité en g, un: nom de l'unité, a: régime (l lait, o œuf, p poisson, m viande, w poudre) */
 const ING = {
   oeuf: ['œuf', 140, 12.7, 0.3, 9.8, 'Frais', { u: 55, a: 'o' }],
   skyr: ['skyr nature', 60, 10.5, 4, 0.2, 'Frais', { a: 'l' }],
@@ -100,7 +100,14 @@ const ING = {
   seitan: ['seitan', 140, 25, 6, 1.8, 'Frais', {}],
   edamame: ['edamame écossés', 125, 11.5, 7, 5.2, 'Surgelés', {}],
   houmous: ['houmous', 280, 7, 11, 22, 'Frais', {}],
-  saumon: ['pavé de saumon', 205, 20, 0, 13.5, 'Frais', { a: 'p' }],
+  poulet: ['blanc de poulet', 110, 23, 0, 1.8, 'Boucherie et poissonnerie', { a: 'm' }],
+  dinde: ['dinde hachée', 125, 21, 0, 4.5, 'Boucherie et poissonnerie', { a: 'm' }],
+  boeuf: ['bœuf haché 5 %', 130, 21, 0, 5, 'Boucherie et poissonnerie', { a: 'm' }],
+  steak: ['rumsteck', 125, 22, 0, 4, 'Boucherie et poissonnerie', { a: 'm' }],
+  jambon: ['jambon de dinde', 105, 21, 1, 2, 'Frais', { a: 'm' }],
+  cabillaud: ['dos de cabillaud', 78, 18, 0, 0.7, 'Boucherie et poissonnerie', { a: 'p' }],
+  sardine: ['sardines à l’huile, égouttées', 210, 24, 0, 12.5, 'Épicerie', { a: 'p' }],
+  saumon: ['pavé de saumon', 205, 20, 0, 13.5, 'Boucherie et poissonnerie', { a: 'p' }],
   thon: ['thon au naturel, égoutté', 110, 26, 0, 0.8, 'Épicerie', { a: 'p' }],
   poudre: ['protéine en poudre', 390, 78, 7, 5, 'Épicerie', { a: 'w' }],
   avoine: ['flocons d’avoine', 370, 13, 59, 7, 'Épicerie', {}],
@@ -146,7 +153,7 @@ const ING = {
   pdt: ['pommes de terre', 80, 2, 16.5, 0.1, 'Fruits et légumes', {}],
   patate: ['patate douce', 86, 1.6, 18, 0.1, 'Fruits et légumes', {}],
 };
-const RAYONS = ['Fruits et légumes', 'Frais', 'Boulangerie', 'Épicerie', 'Surgelés', 'Placard'];
+const RAYONS = ['Fruits et légumes', 'Boucherie et poissonnerie', 'Frais', 'Boulangerie', 'Épicerie', 'Surgelés', 'Placard'];
 
 /* Recettes pour 1 portion. s: créneaux (p petit-déj, r repas, c collation), min: minutes, b: se garde 2-3 jours */
 const REC = {
@@ -178,6 +185,19 @@ const REC = {
   poke: { n: 'Poke tofu, edamame, avocat', s: 'r', min: 20, b: 1, i: { riz: 70, tofu: 130, edamame: 90, avocat: 50, concombre: 100, carotte: 60, soy: 15 }, d: ['Cuis le riz, assaisonne au vinaigre de riz.', 'Marine le tofu en dés 10 min dans le soja.', 'Compose le bol, parsème de sésame.'] },
   saumon: { n: 'Saumon laqué, riz, brocoli', s: 'r', min: 20, i: { saumon: 140, riz: 70, brocoli: 200, soy: 15, miel: 8 }, d: ['Badigeonne le saumon de soja et miel.', 'Cuis-le 12 min à 190 °C.', 'Sers avec le riz et le brocoli vapeur.'] },
   thon: { n: 'Pâtes thon, tomate, câpres', s: 'r', min: 15, b: 1, i: { pates: 85, thon: 110, tomconc: 200, oignon: 40, huile: 8 }, d: ['Fais revenir l’oignon, ajoute les tomates, 8 min.', 'Émiette le thon et ajoute les câpres.', 'Mélange aux pâtes.'] },
+  cabillaud: { n: 'Cabillaud, pommes de terre, épinards', s: 'r', min: 30, i: { cabillaud: 200, pdt: 350, epinard: 150, fblanc: 60, huile: 12 }, d: ['Cuis les pommes de terre 20 min à l’eau.', 'Cuis le poisson 12 min à 190 °C, avec citron et huile.', 'Fais tomber les épinards, lie-les au fromage blanc.'] },
+  sardines: { n: 'Lentilles, sardines et citron', s: 'r', min: 25, b: 1, i: { lentilles: 75, sardine: 90, tomate: 120, oignon: 30, pain: 50, huile: 5 }, d: ['Cuis les lentilles 20 min, départ eau froide.', 'Assaisonne-les tièdes : citron, moutarde, oignon.', 'Ajoute la tomate et les sardines au moment de servir.'] },
+  pouletriz: { n: 'Poulet au citron, riz, brocoli', s: 'r', min: 25, b: 1, i: { poulet: 170, riz: 75, brocoli: 200, huile: 10 }, d: ['Coupe le poulet en lanières, marine 10 min dans citron, ail et origan.', 'Saisis-le 7 min dans l’huile, jusqu’à ce qu’il soit blanc à cœur.', 'Sers avec le riz et le brocoli vapeur.'] },
+  pouletcurry: { n: 'Curry de poulet coco', s: 'r', min: 30, b: 1, i: { poulet: 160, riz: 70, cocol: 150, tomconc: 100, poivron: 80, oignon: 50, huile: 6 }, d: ['Fais revenir l’oignon et le curry.', 'Ajoute le poulet en cubes, colore 4 min.', 'Verse coco et tomates, ajoute le poivron, mijote 15 min.', 'Sers sur le riz.'] },
+  pouletplaque: { n: 'Plaque de poulet et patate douce', s: 'r', min: 40, b: 1, i: { poulet: 170, patate: 280, poivron: 160, oignon: 60, huile: 12 }, d: ['Coupe tout en morceaux de même taille.', 'Enrobe d’huile, paprika fumé et sel.', 'Rôtis les légumes 15 min à 200 °C, ajoute le poulet, 18 min de plus.'], tip: 'Une seule plaque, presque pas de vaisselle.' },
+  bolob: { n: 'Bolognaise bœuf et lentilles', s: 'r', min: 35, b: 1, i: { boeuf: 110, lentilles: 25, pates: 75, tomconc: 200, carotte: 60, oignon: 50, huile: 5 }, d: ['Cuis les lentilles 20 min.', 'Colore le bœuf à feu vif, ajoute oignon et carotte.', 'Ajoute tomates et lentilles, mijote 15 min.', 'Mélange aux pâtes.'], tip: 'Les lentilles remplacent une partie de la viande : moins cher, plus de fibres.' },
+  boeufsaute: { n: 'Bœuf sauté, brocoli et soba', s: 'r', min: 20, i: { steak: 150, soba: 75, brocoli: 180, soy: 20, miel: 5, huile: 8 }, d: ['Cuis les soba 4 min, rince.', 'Saisis le bœuf en lamelles 2 min à feu très vif, réserve.', 'Saute le brocoli 5 min, remets le bœuf, les nouilles, soja et miel.'] },
+  chilidinde: { n: 'Chili de dinde', s: 'r', min: 30, b: 1, i: { dinde: 140, hrouge: 130, tomconc: 200, poivron: 80, oignon: 50, riz: 60, huile: 5 }, d: ['Colore la dinde dans l’huile avec l’oignon.', 'Ajoute épices, poivron, tomates et haricots, 20 min à couvert.', 'Sers avec le riz.'] },
+  boulettes: { n: 'Boulettes de dinde, boulgour, tomate', s: 'r', min: 30, b: 1, i: { dinde: 160, boulgour: 70, tomconc: 200, avoine: 15, oignon: 50, huile: 8 }, d: ['Mélange dinde, avoine, cumin et persil, forme des boulettes.', 'Dore-les 6 min.', 'Ajoute oignon et tomates, 12 min à couvert, cuites à cœur.', 'Sers sur le boulgour.'] },
+  wrappoulet: { n: 'Wraps poulet, avocat, haricots noirs', s: 'r', min: 15, b: 1, i: { tortilla: 120, poulet: 130, avocat: 60, hnoir: 70, tomate: 60 }, d: ['Poêle le poulet en lanières avec paprika et cumin, 7 min.', 'Réchauffe les haricots, écrase l’avocat.', 'Garnis, roule, marque à la poêle.'] },
+  steakpdt: { n: 'Rumsteck, grenailles, épinards', s: 'r', min: 30, i: { steak: 170, pdt: 330, epinard: 120, huile: 14 }, d: ['Rôtis les pommes de terre 25 min à 200 °C.', 'Saisis la viande 2 à 3 min par face, laisse reposer 5 min.', 'Fais tomber les épinards dans la poêle.'] },
+  oeufdinde: { n: 'Œufs brouillés, jambon de dinde', s: 'p', min: 10, i: { oeuf: 165, jambon: 60, pain: 80, tomate: 120, huile: 3 }, d: ['Brouille les œufs à feu doux dans l’huile.', 'Ajoute le jambon en lanières.', 'Sers avec le pain grillé et la tomate.'] },
+  roules: { n: 'Roulés de dinde et cottage', s: 'c', min: 4, i: { jambon: 80, cottage: 100, concombre: 100, pain: 40 }, d: ['Tartine les tranches de cottage, ajoute un bâtonnet de concombre, roule.', 'Sers avec le pain.'] },
 
   shake: { n: 'Shake banane et avoine', s: 'c', min: 3, i: { poudre: 30, soja: 300, banane: 120, avoine: 20 }, d: ['Mixe le tout 30 secondes, avec des glaçons.'] },
   cottpomme: { n: 'Cottage, pomme et cannelle', s: 'c', min: 3, i: { cottage: 200, pomme: 150, noix: 8 }, d: ['Râpe la pomme, mélange au cottage.', 'Ajoute cannelle et noix concassées.'] },

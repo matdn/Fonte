@@ -87,17 +87,8 @@ const weights = () => Store.all('w-').filter(([, w]) => w.kg).map(([k, w]) => ({
 /* Tendance : moyenne exponentielle, amortit l'eau et le sel. */
 function trend(pts) { let t = null, pk; return pts.map(p => { if (t == null) t = p.v; else { const a = 1 - Math.pow(.85, Math.max(1, diff(pk, p.k))); t += a * (p.v - t); } pk = p.k; return { k: p.k, v: t }; }); }
 const curWeight = () => trend(weights()).at(-1)?.v ?? 70;
-/* Taux de gras, formule US Navy (mètre ruban) */
-function bodyFat(m) {
-  const p = profile(), L = Math.log10;
-  if (!m?.cou || !m?.taille || (p.sex === 'f' && !m.hanches)) return null;
-  const x = p.sex === 'f' ? m.taille + m.hanches - m.cou : m.taille - m.cou; if (x <= 0) return null;
-  const f = p.sex === 'f' ? 495 / (1.29579 - .35004 * L(x) + .221 * L(p.height)) - 450 : 495 / (1.0324 - .19077 * L(x) + .15456 * L(p.height)) - 450;
-  return f > 3 && f < 60 ? f : null;
-}
-function lean() {
-  return Store.all('m-').map(([k, m]) => { const f = bodyFat(m); if (f == null) return null; const w = trend(weights().filter(p => p.k <= k)).at(-1)?.v ?? bodyAt(k); return { k, v: w * (1 - f / 100), f }; }).filter(Boolean);
-}
+/* Part des séances prévues réellement faites sur 28 jours */
+function regularity() { let d = 0, n = 0; for (let i = 1; i <= 28; i++) { const x = status(add(today(), -i)); if (x === 'fait') d++; if (x === 'fait' || x === 'manque') n++; } return n ? d / n * 100 : null; }
 function strength() {
   const by = {};
   for (const [k, s] of sessions()) for (const e of s.ex) { const b = bestOf(e.id, e.sets, k); if (b) (by[e.id] ||= []).push({ k, v: b }); }
@@ -135,6 +126,7 @@ function target(k) {
 const macros = (r, x = 1) => { const o = { k: 0, p: 0, c: 0, f: 0 }; for (const i in REC[r].i) { const q = REC[r].i[i] * x / 100, a = ING[i]; o.k += a[1] * q; o.p += a[2] * q; o.c += a[3] * q; o.f += a[4] * q; } return o; };
 const sum = a => a.reduce((o, m) => ({ k: o.k + m.k, p: o.p + m.p, c: o.c + m.c, f: o.f + m.f }), { k: 0, p: 0, c: 0, f: 0 });
 function allowed(r) { const d = profile().diet; return Object.keys(REC[r].i).every(i => { const a = ING[i][6].a; return !a || d[a]; }); }
+const animal = r => Object.keys(REC[r].i).some(i => 'pm'.includes(ING[i][6].a || '-'));
 const pool = slot => Object.keys(REC).filter(r => REC[r].s.includes(SLOTS[slot][1]) && allowed(r));
 function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
 const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -154,7 +146,8 @@ function makeWeek(mon, seed = 0) {
   const days = []; let prev = null;
   for (let d = 0; d < 7; d++) {
     const pdj = take('pdj'), dej = prev && REC[prev].b ? prev : take('din', x => x !== prev);
-    const din = take('din', x => x !== dej && x !== pdj && (d % 2 || REC[x].b)), col = take('col', x => x !== pdj);
+    /* Avec viande : deux dîners sur trois en contiennent, ou du poisson. */
+    const meat = profile().diet.m && d % 3 < 2, din = take('din', x => x !== dej && x !== pdj && (d % 2 || REC[x].b) && (!meat || animal(x))), col = take('col', x => x !== pdj);
     const t = target(add(mon, d)), ids = { pdj, dej, col, din }; let f = fitDay(ids, t);
     if (dayMacros(f).p < t.p * .93 && pool('ren').length) f = fitDay({ ...ids, ren: take('ren') }, t);
     days.push(f); prev = din;

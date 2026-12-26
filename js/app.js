@@ -73,7 +73,7 @@ const V = {
   cuisine() {
     const tabs = `<div class="chips" role="tablist">${[['semaine', 'Semaine'], ['recettes', 'Recettes'], ['courses', 'Courses']].map(([a, b]) => `<button class="chip" role="tab" data-a="cook" data-v="${a}" aria-selected="${S.cook === a}">${b}</button>`).join('')}</div>`;
     if (S.cook === 'recettes') return `<div class="stack">${tabs}<h1>Recettes</h1><input type="search" id="q" data-in="q" placeholder="Tofu, lentilles, 15 min…" aria-label="Chercher une recette" value="${esc(S.q)}">
-      <div class="chips">${[['tout', 'Toutes'], ['p', 'Petit-déjeuner'], ['r', 'Repas'], ['c', 'Collation'], ['v', 'Vegan'], ['b', 'À préparer d’avance'], ['e', '15 min ou moins']].map(([a, b]) => `<button class="chip" data-a="rec" data-v="${a}" aria-pressed="${S.rec === a}">${b}</button>`).join('')}</div><div class="recs" id="recs">${recs()}</div></div>`;
+      <div class="chips">${[['tout', 'Toutes'], ['p', 'Petit-déjeuner'], ['r', 'Repas'], ['c', 'Collation'], ['v', 'Vegan'], ['b', 'À préparer d’avance'], ['e', '15 min ou moins'], ...(reg(profile().diet) === 'vege' ? [] : [['an', 'Viande et poisson'], ['ve', 'Végétarien']])].map(([a, b]) => `<button class="chip" data-a="rec" data-v="${a}" aria-pressed="${S.rec === a}">${b}</button>`).join('')}</div><div class="recs" id="recs">${recs()}</div></div>`;
     const nav = `<div class="row"><p>${fmt(S.mon, { day: 'numeric', month: 'short' })} au ${fmt(add(S.mon, 6), { day: 'numeric', month: 'short' })}</p><div class="row" style="gap:0">${ib('l', 'wk', 'Semaine précédente', 'data-n="-7"')}${ib('r', 'wk', 'Semaine suivante', 'data-n="7"')}</div></div>`;
     if (S.cook === 'courses') {
       if (!S.trip || S.trip < today() && !isTrip(S.trip)) S.trip = isTrip(today()) ? today() : nextTrip(today()) || today();
@@ -85,17 +85,16 @@ const V = {
       <p class="m" style="margin:22px 0 14px">${nf(m.k)} <span class="mu">kcal prévues sur ${nf(t.k)},</span> <span class="g">${nf(m.p)} g</span> <span class="mu">de protéines sur ${t.p}</span></p>
       ${slotsOf(k).map(s => mealRow(k, s)).join('')}${cook.length ? `<p style="margin-top:14px" class="mu">Double le dîner : c’est aussi le déjeuner de demain.</p>` : ''}
       <button class="btn wide" style="margin-top:16px" data-a="regen">Proposer une autre semaine</button></section>
-      <div class="stack">${duoRow()}      <section class="paper"><h2 style="font-size:34px;font-weight:300;margin:4px 0 20px">Muscler une assiette végétarienne</h2><ul class="lines">
-      ${[['Protéines', `${t.p} g par jour, répartis sur 4 prises. Les protéines végétales sont un peu moins riches en leucine : vise 30 à 40 g par repas.`], ['Compléter', 'Légumineuse + céréale dans la journée suffit, pas besoin de les combiner à chaque repas.'], ['Vitamine B12', profile().diet.o && profile().diet.l ? 'Œufs et laitages en apportent, souvent un peu juste. Un complément est une sécurité, à voir avec ton médecin.' : 'Indispensable en complément si tu manges peu ou pas de produits animaux.'], ['Fer', 'Citron, poivron ou kiwi avec les lentilles. Thé et café à distance des repas.'], ['Créatine', 'Les végétariens en ont moins en réserve. 3 à 5 g de monohydrate par jour est la dose étudiée. À éviter sans avis médical en cas de souci rénal.'], ['Oméga-3', 'Noix, chia, huile de colza tous les jours. L’huile d’algue apporte EPA et DHA.']].map(([a, b]) => `<li style="display:grid;grid-template-columns:minmax(0,100px) minmax(0,1fr);align-items:start"><b style="font-weight:500">${a}</b><span>${b}</span></li>`).join('')}</ul></section></div></div></div>`;
+      <div class="stack">${duoRow()}      <section class="paper"><h2 style="font-size:34px;font-weight:300;margin:4px 0 20px">${reg(profile().diet) === 'vege' ? 'Muscler une assiette végétarienne' : 'Muscler ton assiette'}</h2><ul class="lines">
+      ${tips(t).map(([a, b]) => `<li style="display:grid;grid-template-columns:minmax(0,100px) minmax(0,1fr);align-items:start"><b style="font-weight:500">${a}</b><span>${b}</span></li>`).join('')}</ul></section></div></div></div>`;
   },
 
   progres() {
-    const from = add(today(), -S.range), W = weights(), tr = trend(W).filter(p => p.k >= from), raw = W.filter(p => p.k >= from), L = lean(), si = strengthIndex(), by = strength(), ids = Object.keys(by).sort((a, b) => by[b].length - by[a].length), lift = by[S.lift] ? S.lift : ids[0];
-    const M = Store.all('m-'), last = {}, prev = {}; for (const [, m] of M) for (const x in m) if (m[x]) { prev[x] ??= m[x]; last[x] = m[x]; }
+    const from = add(today(), -S.range), W = weights(), tr = trend(W).filter(p => p.k >= from), raw = W.filter(p => p.k >= from), rg = regularity(), si = strengthIndex(), by = strength(), ids = Object.keys(by).sort((a, b) => by[b].length - by[a].length), lift = by[S.lift] ? S.lift : ids[0];
     const vol = volume(monday(today())), mx = Math.max(...Object.values(vol).map(v => Math.max(v.p, v.d)), 1), dw = tr.length > 1 ? tr.at(-1).v - tr[0].v : null, sg = (n, d = 1) => (n > 0 ? '+' : n < 0 ? '−' : '') + nf(Math.abs(n), d);
     const F = Array.from({ length: 14 }, (_, i) => { const k = add(today(), i - 13); return { k, v: foodSum(food(k)).k, t: target(k).k }; }), fm = Math.max(...F.map(f => Math.max(f.v, f.t))) * 1.08, obs = observed();
     return `<div class="stack"><div class="trio">
-      <section class="card stat"><h3>Masse maigre estimée</h3><p class="big">${L.length ? nf(L.at(-1).v, 1) : '–'}<span style="font-size:20px;letter-spacing:0"> kg</span></p><p class="mu">${L.length > 1 ? `${sg(L.at(-1).v - L[0].v)} kg depuis le ${dm(L[0].k)}. ` : ''}${L.length ? `Gras ≈ ${nf(L.at(-1).f, 0)} %, formule du mètre ruban, à 3 ou 4 points près.` : 'Mesure ton tour de cou et de taille pour l’obtenir.'}</p></section>
+      <section class="card stat"><h3>Régularité</h3><p class="big">${rg == null ? '–' : nf(rg)}<span style="font-size:20px;letter-spacing:0"> %</span></p><p class="mu">${rg == null ? 'Ta part de séances faites s’affichera ici.' : 'Séances prévues et faites sur 28 jours.'}</p></section>
       <section class="card stat"><h3>Force</h3><p class="big">${si == null ? '–' : sg(si, 0)}<span style="font-size:20px;letter-spacing:0"> %</span></p><p class="mu">Moyenne de tes exercices depuis ta première séance.</p></section>
       <section class="card stat"><h3>Séances</h3><p class="big">${sessions().length}</p><p class="mu">${nf(sessions().reduce((a, [k, s]) => a + tonnage(s, k), 0) / 1000, 1)} tonnes soulevées en tout.</p></section></div>
     <div class="cols"><div class="stack"><section class="card"><div class="row"><h3>Poids</h3><span class="m">${tr.length ? nf(tr.at(-1).v, 1) : '–'} <span class="mu">kg</span>${dw == null ? '' : ` <span class="g">${sg(dw)}</span>`}</span></div>
@@ -103,13 +102,11 @@ const V = {
       <div class="row wrap"><div class="chips w">${[[30, '1 mois'], [90, '3 mois'], [365, '1 an']].map(([n, l]) => `<button class="chip" data-a="range" data-n="${n}" aria-pressed="${S.range === n}">${l}</button>`).join('')}</div><button class="btn full" data-a="weigh">Me peser</button></div></section>
       <section class="card"><div class="row"><h3>Charge maximale estimée</h3>${lift ? `<span class="m">${nf(by[lift].at(-1).v, 1)} <span class="mu">kg</span></span>` : ''}</div>
       ${lift ? `<div class="crv" id="cl"><canvas role="img" aria-label="Évolution de la charge maximale estimée"></canvas><span class="tip" hidden></span></div><div class="f" style="margin:0"><select id="lift" data-in="lift" aria-label="Exercice">${ids.map(i => `<option value="${i}" ${i === lift ? 'selected' : ''}>${EX[i].n}</option>`).join('')}</select></div>` : '<p class="mu" style="padding:30px 0">La courbe démarre à ta première séance terminée.</p>'}</section></div>
-    <div class="stack"><section class="paper"><div class="row"><h2 style="font-size:34px;font-weight:300">Mensurations</h2><button class="btn full" data-a="measure">Mesurer</button></div><ul class="lines" style="margin-top:18px">${MES().map(([i, n]) => `<li><span>${n}</span><span class="m">${last[i] ? `${nf(last[i], 1)} cm${last[i] !== prev[i] ? ` <b>(${sg(last[i] - prev[i])})</b>` : ''}` : '–'}</span></li>`).join('')}</ul></section>
-      <section class="card vol"><div class="row" style="margin-bottom:10px"><h3>Séries par muscle, cette semaine</h3></div>${Object.keys(MUSCLES).map(m => `<div><span>${MUSCLES[m]}</span><span class="m mu"><span class="g">${nf(vol[m].d, vol[m].d % 1 ? 1 : 0)}</span> / ${nf(vol[m].p, vol[m].p % 1 ? 1 : 0)}</span><div class="bar p" style="width:${pc(Math.max(vol[m].p, vol[m].d), mx)}%"><i style="width:${pc(vol[m].d, vol[m].p)}%"></i></div></div>`).join('')}<p class="mu" style="margin-top:8px">10 à 20 séries par semaine est la zone la mieux étudiée pour grossir un muscle. Un muscle secondaire compte pour une demi-série.</p></section>
+    <div class="stack"><section class="card vol"><div class="row" style="margin-bottom:10px"><h3>Séries par muscle, cette semaine</h3></div>${Object.keys(MUSCLES).map(m => `<div><span>${MUSCLES[m]}</span><span class="m mu"><span class="g">${nf(vol[m].d, vol[m].d % 1 ? 1 : 0)}</span> / ${nf(vol[m].p, vol[m].p % 1 ? 1 : 0)}</span><div class="bar p" style="width:${pc(Math.max(vol[m].p, vol[m].d), mx)}%"><i style="width:${pc(vol[m].d, vol[m].p)}%"></i></div></div>`).join('')}<p class="mu" style="margin-top:8px">10 à 20 séries par semaine est la zone la mieux étudiée pour grossir un muscle. Un muscle secondaire compte pour une demi-série.</p></section>
       <section class="card"><div class="row"><h3>Calories, 14 jours</h3><span class="m mu">objectif ≈ ${nf(F.reduce((a, f) => a + f.t, 0) / 14)}</span></div><div class="days" role="img" aria-label="Calories notées sur 14 jours">${F.map(f => `<i class="${f.v && Math.abs(f.v / f.t - 1) < .1 ? 'ok' : ''}" style="height:${pc(f.v, fm)}%" title="${fmt(f.k, { day: 'numeric', month: 'short' })} : ${nf(f.v)} kcal"></i>`).join('')}<hr style="bottom:${pc(F.reduce((a, f) => a + f.t, 0) / 14, fm)}%"></div><div class="row m mu" style="margin-top:8px"><span>${fmt(F[0].k, { day: 'numeric', month: 'short' })}</span><span>aujourd’hui</span></div>
       <p style="margin-top:16px">${obs ? `Ta maintenance réelle : <b>${nf(Math.round(obs / 10) * 10)} kcal</b>, contre ${nf(Math.round(maintenance() / 10) * 10)} selon la formule.` : `Maintenance estimée par formule : ${nf(Math.round(maintenance() / 10) * 10)} kcal. Après deux semaines de pesées et dix jours de repas notés, Fonte calcule la tienne.`}</p>${obs ? `<button class="btn wide" style="margin-top:14px" data-a="adapt">${profile().adapt ? 'Revenir à la formule' : 'Caler mes objectifs dessus'}</button>` : ''}</section></div></div></div>`;
   },
 };
-const MES = () => [['cou', 'Cou'], ['epaules', 'Épaules'], ['poitrine', 'Poitrine'], ['bras', 'Bras contracté'], ['taille', 'Taille, au nombril'], ...(profile().sex === 'h' ? [] : [['hanches', 'Hanches']]), ['cuisse', 'Cuisse'], ['mollet', 'Mollet']];
 
 const count = L => L.reduce((a, r) => a + r[1].length, 0);
 /* Les coches de l'ancienne liste par semaine restent valables. */
@@ -129,8 +126,13 @@ function shopPanel(k, nav) {
   <div class="chips w">${on ? chip('all', `Jusqu’au ${fmt(end, { weekday: 'short', day: 'numeric', month: 'short' })}`) : ''}${chip('jour', 'Ce jour')}${slotsOf(k).map(s => chip(s, SLOTS[s][0])).join('')}</div>
   <div class="row" style="margin:24px 0 4px"><h2>${SLOTS[sc] ? REC[meals(k)[sc].r].n : `${list.length} repas${duo() ? ', pour deux' : ''}`}</h2><span class="m" id="bn">${d}/${n}</span></div>
   ${L.map(([r, x]) => `<div class="buy"><h3 style="margin:20px 0 8px">${r}</h3>${x.map(([i, g]) => `<label><input type="checkbox" data-in="buy" data-k="${k}" data-i="${i}" ${got(k, sc, i) ? 'checked' : ''}><span>${cap(ING[i][0])}</span><span class="m">${qty(i, g, 1)}</span></label>`).join('')}</div>`).join('') || '<p style="margin:14px 0">Tout est déjà mangé ou acheté.</p>'}
-  <p style="margin:18px 0;color:var(--pmute)">Poids cru sauf mention contraire. Épices, vinaigre, fécule et moutarde ne sont pas comptés.</p>
+  <p style="margin:18px 0;color:var(--mute)">Poids cru sauf mention contraire. Épices, vinaigre, fécule et moutarde ne sont pas comptés.</p>
   <div class="chips w">${on ? `<button class="btn full" data-a="tripdone" data-k="${k}">${t.done ? 'Rouvrir' : 'Courses faites'}</button>` : `<button class="btn full" data-a="tripset" data-v="1" data-k="${k}">Faire les courses ce jour</button>`}<button class="btn" data-a="copylist" data-k="${k}">Copier la liste</button>${on && !t.done ? `<button class="btn" data-a="tripset" data-v="0" data-k="${k}">Pas ce jour-là</button>` : ''}</div></section>`;
+}
+function tips(t) {
+  const d = profile().diet, g = reg(d), P = `${t.p} g par jour, répartis sur 4 prises de 30 à 40 g.`, crea = '3 à 5 g de monohydrate par jour est la dose étudiée. À éviter sans avis médical en cas de souci rénal.';
+  if (g === 'omni') return [['Protéines', P], ['Viande rouge', 'Reste sous 500 g par semaine et garde la charcuterie pour l’occasion.'], ['Poisson', 'Deux fois par semaine, dont un gras : saumon, sardine, maquereau.'], ['Fibres', 'Garde des légumineuses plusieurs fois par semaine, elles nourrissent aussi l’intestin.'], ['Créatine', crea]];
+  return [['Protéines', P + ' Les protéines végétales sont un peu moins riches en leucine : vise le haut.'], ['Compléter', 'Légumineuse + céréale dans la journée suffit, pas besoin de les combiner à chaque repas.'], ['Vitamine B12', g === 'pesco' || d.o && d.l ? 'Œufs, laitages et poisson en apportent, parfois un peu juste. Un complément est une sécurité, à voir avec ton médecin.' : 'Indispensable en complément si tu manges peu ou pas de produits animaux.'], ['Fer', 'Citron, poivron ou kiwi avec les lentilles. Thé et café à distance des repas.'], ['Créatine', 'Les végétariens en ont moins en réserve. ' + crea], ['Oméga-3', g === 'pesco' ? 'Un poisson gras par semaine, plus noix, chia et huile de colza.' : 'Noix, chia, huile de colza tous les jours. L’huile d’algue apporte EPA et DHA.']];
 }
 function duoRow() {
   const d = duo();
@@ -164,7 +166,7 @@ function dayPanel(k) {
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const vegan = r => Object.keys(REC[r].i).every(i => !ING[i][6].a && i !== 'miel');
 function recs() {
-  const q = norm(S.q).trim(), L = Object.keys(REC).filter(r => REC[r].s !== 'x' && allowed(r) && (S.rec === 'tout' || S.rec === 'v' && vegan(r) || S.rec === 'b' && REC[r].b || S.rec === 'e' && REC[r].min <= 15 || REC[r].s.includes(S.rec)) && (!q || norm(REC[r].n + ' ' + REC[r].min + ' min ' + Object.keys(REC[r].i).map(i => ING[i][0]).join(' ')).includes(q)));
+  const q = norm(S.q).trim(), L = Object.keys(REC).filter(r => REC[r].s !== 'x' && allowed(r) && (S.rec === 'tout' || S.rec === 'v' && vegan(r) || S.rec === 'an' && animal(r) || S.rec === 've' && !animal(r) || S.rec === 'b' && REC[r].b || S.rec === 'e' && REC[r].min <= 15 || S.rec.length === 1 && REC[r].s.includes(S.rec)) && (!q || norm(REC[r].n + ' ' + REC[r].min + ' min ' + Object.keys(REC[r].i).map(i => ING[i][0]).join(' ')).includes(q)));
   return L.map(r => { const m = macros(r); return `<button class="rec" data-a="recipe" data-r="${r}">${glyph(m)}<b>${REC[r].n}</b><span class="m mu">${nf(m.k)} kcal, <span class="g">${nf(m.p)} g</span><br>${REC[r].min} min</span></button>`; }).join('') || '<p class="mu">Aucune recette ne correspond. Essaie un seul ingrédient.</p>';
 }
 
@@ -203,16 +205,18 @@ function tick() {
 setInterval(tick, 500);
 
 /* ---------- Profil ---------- */
-const blank = () => ({ sex: '', birth: '', height: '', kg: '', goal: 'masse', act: 'assis', level: 'inter', days: [0, 1, 3, 4], diet: { o: true, l: true, w: true, p: false } });
+const blank = () => ({ sex: '', birth: '', height: '', kg: '', goal: 'masse', act: 'assis', level: 'inter', days: [0, 1, 3, 4], diet: { o: true, l: true, w: true, p: false, m: false } });
+const REG = [['vege', 'Végétarien', 'Ni viande ni poisson'], ['pesco', 'Avec poisson', 'Végétarien, avec du poisson certains jours'], ['omni', 'Avec viande et poisson', 'Environ deux dîners sur trois, le reste végétarien']];
+const reg = d => d.m ? 'omni' : d.p ? 'pesco' : 'vege';
 const opts = (name, list) => `<div class="opt">${list.map(([v, a, b]) => `<button type="button" data-a="pf" data-n="${name}" data-v="${v}" aria-pressed="${S.draft[name] === v}">${a}${b ? `<span>${b}</span>` : ''}</button>`).join('')}</div>`;
 function form(first) {
   const d = S.draft, n = d.days.length, f = (i, l, u, m = 'numeric') => `<label class="f">${l}<input id="p-${i}" inputmode="${m}" autocomplete="off" data-in="pf" data-n="${i}" value="${esc(d[i])}" placeholder="${u}"></label>`;
   return `<form id="pf" novalidate><fieldset><legend>Ton objectif</legend>${opts('goal', [['masse', 'Prendre du muscle', 'Léger surplus, environ +8 % de calories'], ['recomp', 'Recomposition', 'Calories stables, plus de protéines'], ['seche', 'Perdre du gras', 'Environ −18 %, en gardant le muscle']])}</fieldset>
   <fieldset><legend>Tes jours de salle</legend><div class="d7">${DOW.map((x, i) => `<button type="button" data-a="pday" data-i="${i}" aria-pressed="${d.days.includes(i)}" aria-label="${x}">${x[0].toUpperCase()}</button>`).join('')}</div><p class="mu" id="sp" style="margin-top:12px">${n < 2 ? 'Choisis au moins 2 jours.' : `${n} séances : ${SPLITS[n].map(t => low(TPL[t].n)).join(', ')}.`}</p></fieldset>
   <fieldset><legend>Ton niveau</legend>${opts('level', [['debutant', 'Débutant', 'Moins d’un an de pratique régulière'], ['inter', 'Intermédiaire', 'Un à trois ans'], ['avance', 'Avancé', 'Plus de trois ans, plus de séries']])}</fieldset>
-  <fieldset><legend>Ton corps</legend><div class="two">${f('birth', 'Année de naissance', '1998')}${f('height', 'Taille, cm', '178')}${first ? f('kg', 'Poids, kg', '72,5', 'decimal') : ''}<label class="f">Sexe<select id="p-sex" data-in="pf" data-n="sex"><option value="">Non précisé</option><option value="h" ${d.sex === 'h' ? 'selected' : ''}>Homme</option><option value="f" ${d.sex === 'f' ? 'selected' : ''}>Femme</option></select></label></div><p class="mu">Sert uniquement au calcul des calories et de la masse grasse.</p></fieldset>
+  <fieldset><legend>Ton corps</legend><div class="two">${f('birth', 'Année de naissance', '1998')}${f('height', 'Taille, cm', '178')}${first ? f('kg', 'Poids, kg', '72,5', 'decimal') : ''}<label class="f">Sexe<select id="p-sex" data-in="pf" data-n="sex"><option value="">Non précisé</option><option value="h" ${d.sex === 'h' ? 'selected' : ''}>Homme</option><option value="f" ${d.sex === 'f' ? 'selected' : ''}>Femme</option></select></label></div><p class="mu">Sert uniquement au calcul des calories.</p></fieldset>
   <fieldset><legend>Hors de la salle</legend>${opts('act', [['assis', 'Plutôt assis', 'Bureau, études'], ['debout', 'Souvent debout', 'Je marche beaucoup'], ['physique', 'Physique', 'Je porte, je bouge toute la journée']])}</fieldset>
-  <fieldset><legend>Dans ton assiette</legend><div class="chips w">${[['o', 'Œufs'], ['l', 'Laitages'], ['w', 'Protéine en poudre'], ['p', 'Poisson parfois']].map(([i, l]) => `<button type="button" class="chip" data-a="pdiet" data-i="${i}" aria-pressed="${!!d.diet[i]}">${l}</button>`).join('')}</div><p class="mu" style="margin-top:12px">Jamais de viande. Tout décocher donne une semaine végétale.</p></fieldset>
+  <fieldset><legend>Dans ton assiette</legend><div class="opt">${REG.map(([v, a, b]) => `<button type="button" data-a="reg" data-v="${v}" aria-pressed="${reg(d.diet) === v}">${a}<span>${b}</span></button>`).join('')}</div><p style="margin:18px 0 10px">Tu manges aussi</p><div class="chips w">${[['o', 'Œufs'], ['l', 'Laitages'], ['w', 'Protéine en poudre']].map(([i, l]) => `<button type="button" class="chip" data-a="pdiet" data-i="${i}" aria-pressed="${!!d.diet[i]}">${l}</button>`).join('')}</div></fieldset>
   <p id="err" role="alert" style="margin-bottom:14px"></p><button class="btn full wide">${first ? 'Créer mon programme' : 'Enregistrer'}</button></form>`;
 }
 function saveProfile() {
@@ -222,7 +226,9 @@ function saveProfile() {
   const o = profile() || { start: today() }, p = { ...o, ...d, birth: b, height: h }; delete p.kg;
   if (o.days && String(o.days) !== String(d.days)) p.since = today();
   if (first) Store.set('w-' + today(), { kg });
-  Store.set('profile', p); S.draft = null; try { localStorage.removeItem('fonte.draft'); } catch {}
+  const eats = d => ['o', 'l', 'w', 'p', 'm'].map(i => +!!d?.[i]).join(''), changed = !first && eats(o.diet) !== eats(p.diet);
+  Store.set('profile', p); if (changed) { S.rec = 'tout'; Store.all('mp-').forEach(([m]) => m >= monday(today()) && remake(m, true)); }
+  S.draft = null; try { localStorage.removeItem('fonte.draft'); } catch {}
   closeSheet(); draw(); scrollTo(0, 0); toast(first ? 'Programme créé. Au travail.' : 'Réglages enregistrés.');
 }
 
@@ -247,6 +253,12 @@ function recipeSheet(r, x, ctx) {
   sheet.alt = () => altSheet(ctx.k, ctx.s);
   sheet.ate = () => { const f = clone(food(today())); f.extra.push({ n: REC[r].n, ...macros(r, q) }); Store.set('f-' + today(), f); closeSheet(); draw(); toast('Ajouté à l’assiette du jour.'); };
   sheet.plan = () => { openSheet(() => ['Mettre au menu', `<h2 style="margin-bottom:16px">Quel repas ?</h2><div class="lines">${Array.from({ length: 7 }, (_, i) => add(today(), i)).flatMap(k => Object.keys(SLOTS).filter(s => REC[r].s.includes(SLOTS[s][1])).map(s => `<button data-a="planat" data-k="${k}" data-s="${s}"><span>${cap(fmt(k, { weekday: 'long', day: 'numeric' }))}</span><span class="mu">${SLOTS[s][0]}</span></button>`)).join('')}</div>`]); sheet.planat = (k, s) => { setMeal(k, s, r, q); closeSheet(); draw(); toast('Ajouté au menu.'); }; };
+}
+/* Nouvelle semaine de menus, sans toucher aux jours passés ou entamés, ni (keep) à ceux dont les courses sont faites. */
+function remake(mon, keep) {
+  const w = week(mon), n = makeWeek(mon, (w.seed || 0) + 1), got = keep ? Store.all('t-').filter(([, t]) => t.done).flatMap(([k]) => isTrip(k) ? tripDays(k) : []) : [];
+  for (let i = 0; i < 7; i++) { const k = add(mon, i); if (k < today() || Object.keys(food(k).eaten).length || got.includes(k)) n.days[i] = clone(w.days[i]); }
+  Store.set('mp-' + mon, n);
 }
 function setMeal(k, s, r, x, y) { const m = monday(k), w = clone(week(m)); w.days[dow(k)][s] = y ? { r, x, y } : { r, x }; Store.set('mp-' + m, w); const f = clone(food(k)); if (f.eaten[s]) { f.eaten[s] = { n: REC[r].n, ...macros(r, x) }; Store.set('f-' + k, f); } }
 function altSheet(k, s) {
@@ -284,7 +296,7 @@ const A = {
   eat(d) { const m = monday(d.k); if (!Store.get('mp-' + m)) Store.set('mp-' + m, clone(week(m))); const f = clone(food(d.k)), e = meals(d.k)[d.s]; if (f.eaten[d.s]) delete f.eaten[d.s]; else f.eaten[d.s] = { n: REC[e.r].n, ...macros(e.r, e.x) }; Store.set('f-' + d.k, f); draw(); },
   addfood: d => numSheet('Ajouter autre chose', [['n', 'Quoi ?', '', 1], ['k', 'Calories, kcal', ''], ['p', 'Protéines, g', ''], ['c', 'Glucides, g', ''], ['f', 'Lipides, g', '']], v => { const k = num(v.k), n = v.n.trim(); if (!n || !(k >= 0 && k < 6000)) return 'Il faut au moins un nom et des calories.'; const f = clone(food(d.k)); f.extra.push({ n: n.slice(0, 60), k, p: Math.max(0, num(v.p) || 0), c: Math.max(0, num(v.c) || 0), f: Math.max(0, num(v.f) || 0) }); Store.set('f-' + d.k, f); }, 'Seuls le nom et les calories sont obligatoires.'),
   unextra(d) { const f = clone(food(d.k)); f.extra.splice(+d.i, 1); Store.set('f-' + d.k, f); draw(); },
-  regen() { const w = week(S.mon), n = makeWeek(S.mon, (w.seed || 0) + 1); for (let i = 0; i < 7; i++) if (add(S.mon, i) < today() || Object.keys(food(add(S.mon, i)).eaten).length) n.days[i] = clone(w.days[i]); Store.set('mp-' + S.mon, n); draw(); toast('Nouvelle semaine. Les jours déjà mangés n’ont pas bougé.'); },
+  regen() { remake(S.mon); draw(); toast('Nouvelle semaine. Les jours déjà mangés n’ont pas bougé.'); },
   mealcfg: () => A.settings(),
   account() { openSheet(() => ['Compte', `<form id="af"><h2 style="margin-bottom:18px">Synchroniser iPhone et Mac</h2><label class="f">E-mail<input id="a-mail" type="email" name="email" autocomplete="username" autocapitalize="none" value="${esc(AC.last)}"></label><label class="f">Mot de passe<input id="a-pass" type="password" name="password" autocomplete="current-password"></label><p id="aerr" role="alert" style="margin-bottom:12px"></p><div class="stack"><button class="btn full wide">Se connecter</button><button type="button" class="btn wide" data-a="signup">Créer un compte</button><button type="button" class="btn wide" style="border:0" data-a="forgot">Mot de passe oublié</button></div></form>`]); $('#af').noValidate = true; $('#a-mail').focus(); },
   signup: () => acc('signup'), forgot: () => acc('reset'),
@@ -303,7 +315,6 @@ const A = {
   pslot(d) { S.draft.slots[d.i] = !S.draft.slots[d.i]; redraft(); },
   weigh(d) { const k = d.k || today(), w = Store.get('w-' + k)?.kg; numSheet(k === today() ? 'Pesée du jour' : 'Pesée du ' + fmt(k, { day: 'numeric', month: 'long' }), [['kg', 'Poids, kg', w ? kgf(w) : '']], v => { const n = num(v.kg); if (!(n >= 35 && n <= 250)) return 'Entre un poids en kilos, par exemple 72,4.'; Store.set('w-' + k, { kg: n }); }, 'Le matin, à jeun. Une pesée isolée varie d’un kilo ou plus : regarde la tendance.', w && weights().length > 1 ? () => Store.set('w-' + k, null) : null); },
   ndel() { sheet.del(); closeSheet(); draw(); },
-  measure() { const l = {}; Store.all('m-').forEach(([, m]) => Object.assign(l, Object.fromEntries(Object.entries(m).filter(x => x[1])))); numSheet('Mensurations du jour', MES().map(([i, n]) => [i, n + ', cm', l[i] ? kgf(l[i]) : '']), v => { const o = {}; for (const [i] of MES()) { if (!v[i]) continue; const n = num(v[i]); if (!(n > 10 && n < 220)) return 'Une mesure semble fausse, vérifie les centimètres.'; o[i] = n; } if (!Object.keys(o).length) return 'Entre au moins une mesure.'; Store.set('m-' + today(), o); }, 'Une fois toutes les deux semaines, ruban à plat, sans serrer. Cou et taille servent à estimer la masse maigre.'); },
   range(d) { S.range = +d.n; draw(); },
   adapt() { const p = clone(profile()); p.adapt = !p.adapt; Store.set('profile', p); draw(); toast('Objectifs recalculés.'); },
   open(d) { S.open = +d.i; draw(); $('#cur').scrollIntoView({ block: 'nearest' }); },
@@ -334,7 +345,7 @@ const A = {
   delses(d, b) { if (armed !== 'ses') { armed = 'ses'; b.innerHTML = '<span>Toucher encore pour supprimer</span>'; setTimeout(() => armed = null, 4000); return; } armed = null; Store.set('s-' + S.ses, null); closeSheet(); A.close(); toast('Séance supprimée.'); },
   settings() { S.draft = clone({ ...blank(), ...profile() }); openSheet(() => ['Réglages', `${form(false)}<h2 style="margin:36px 0 10px">Mes données</h2>${AC.on ? cloudBox() : ''}<p class="mu" style="margin-bottom:14px"${AC.on ? ' hidden' : ''}>${Store.status === 'sync' ? 'Synchronisées sur ton compte : iPhone et Mac affichent la même chose.' : Store.status === 'attente' ? 'Enregistrées ici, en attente de connexion.' : 'Enregistrées sur cet appareil uniquement. Exporte-les de temps en temps.'}</p><div class="stack"><button class="btn wide" data-a="export">Exporter une sauvegarde</button><label class="btn wide">Importer une sauvegarde<input type="file" id="imp" data-in="imp" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label></div>`]); },
   async export() { const n = `fonte-${today()}.json`, t = Store.dump(); try { if (window.claude?.use) { const d = await claude.use('downloads'); if (!d) throw 0; await d.save({ filename: n, data: t }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = n; a.click(); } } catch { try { await navigator.clipboard.writeText(t); toast('Sauvegarde copiée dans le presse-papiers.'); } catch { toast('L’export n’a pas abouti.'); } } },
-  pf(d) { S.draft[d.n] = d.v; redraft(); }, pdiet(d) { S.draft.diet[d.i] = !S.draft.diet[d.i]; redraft(); },
+  pf(d) { S.draft[d.n] = d.v; redraft(); }, reg(d) { S.draft.diet.p = d.v !== 'vege'; S.draft.diet.m = d.v === 'omni'; redraft(); }, pdiet(d) { S.draft.diet[d.i] = !S.draft.diet[d.i]; redraft(); },
   pday(d) { const a = S.draft.days, i = +d.i, n = a.indexOf(i); if (n < 0) { if (a.length > 5) return toast('Garde au moins un jour de repos.'); a.push(i); } else a.splice(n, 1); a.sort(); redraft(); },
 };
 const syncText = () => ({ sync: 'À jour sur tous tes appareils.', attente: `En attente de connexion${AC.pending ? `, ${AC.pending} élément${AC.pending > 1 ? 's' : ''} à envoyer` : ''}.`, local: 'Connexion en cours…' })[Store.status];
@@ -362,7 +373,7 @@ function redraft() { try { if (!profile()) localStorage.setItem('fonte.draft', J
 document.addEventListener('click', e => {
   if (e.target.id === 'sheet') return closeSheet();
   const b = e.target.closest('[data-a]'); if (!b) return; if (b.type !== 'submit' && b.form && !b.dataset.a) return;
-  e.preventDefault(); const h = b.closest('#v') && scrollY; A[b.dataset.a](b.dataset, b); if (h && ['eat', 'set', 'range', 'rec', 'cd', 'more', 'less', 'unextra', 'pf', 'pday', 'pdiet', 'scope', 'shopday', 'tripset', 'tripdone', 'duo'].includes(b.dataset.a) && b.dataset.a !== 'set') scrollTo(0, h);
+  e.preventDefault(); const h = b.closest('#v') && scrollY; A[b.dataset.a](b.dataset, b); if (h && ['eat', 'set', 'range', 'rec', 'cd', 'more', 'less', 'unextra', 'pf', 'pday', 'pdiet', 'reg', 'scope', 'shopday', 'tripset', 'tripdone', 'duo'].includes(b.dataset.a) && b.dataset.a !== 'set') scrollTo(0, h);
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset; if (!d.in) return;
@@ -399,8 +410,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 
 /* ============ Rendu ============ */
 function draw() {
-  const p = profile(), v = $('#v'); document.body.classList.toggle('solo', !p || !!S.ses);
-  if (!p) { S.draft ||= blank(); v.innerHTML = `<div class="onb"><section class="paper hd"><canvas aria-hidden="true"></canvas>${logo}<p style="font-size:21px;line-height:1.25;max-width:26ch;letter-spacing:-.02em">Tes séances, tes repas végétariens, tes progrès. Quelques réglages et la semaine se construit.</p></section><section class="card">${AC.on && !AC.email ? '<div class="row wrap" style="margin-bottom:28px"><span class="mu">Déjà un compte Fonte ?</span><button class="btn" data-a="account">Se connecter</button></div>' : ''}${form(true)}</section></div>`; paint(); return; }
+  const p = profile(), v = $('#v'); document.body.classList.toggle('solo', !p || !!S.ses); document.body.dataset.tab = S.tab;
+  if (!p) { S.draft ||= blank(); v.innerHTML = `<div class="onb"><section class="paper hd"><canvas aria-hidden="true"></canvas>${logo}<p style="font-size:21px;line-height:1.25;max-width:26ch;letter-spacing:-.02em">Tes séances, tes repas, tes progrès. Quelques réglages et la semaine se construit.</p></section><section class="card">${AC.on && !AC.email ? '<div class="row wrap" style="margin-bottom:28px"><span class="mu">Déjà un compte Fonte ?</span><button class="btn" data-a="account">Se connecter</button></div>' : ''}${form(true)}</section></div>`; paint(); return; }
   if (S.ses && !session(S.ses)) S.ses = null;
   v.innerHTML = S.ses ? sesView() : `<header class="top">${logo}${ib('gear', 'settings', 'Réglages')}</header>${V[S.tab]()}`;
   $('#tabs').innerHTML = `<div>${Object.entries(TABS).map(([k, n]) => `<a href="#${k}" ${k === S.tab ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</div>`;

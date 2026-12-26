@@ -1,6 +1,6 @@
 # Fonte
 
-Entraînements, repas végétariens et progression. Site statique, sans compilation.
+Entraînements, repas et progression. Site statique, sans compilation.
 
 - `js/data.js` : exercices, séances, ingrédients, recettes (tout est modifiable ici)
 - `js/core.js` : calculs (programme, charges, calories, menus)
