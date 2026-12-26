@@ -1,0 +1,10 @@
+# Site statique : rien à compiler.
+[build]
+  publish = "."
+  command = ""
+
+# Le navigateur doit toujours vérifier s'il existe une nouvelle version de l'app.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
